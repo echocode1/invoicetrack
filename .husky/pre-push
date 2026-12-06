@@ -1,0 +1,4 @@
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm db:generate
+pnpm typecheck
+pnpm build
