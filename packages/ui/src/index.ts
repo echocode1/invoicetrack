@@ -7,3 +7,4 @@ export * from './components/StatusChip';
 export * from './components/StatusRow';
 export * from './components/ThemeModeToggle';
 export * from './components/Toast';
+export * from './landing/Landing';

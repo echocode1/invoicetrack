@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@invoicetrack/types": "workspace:*",
-    "@invoicetrack/utils": "workspace:*"
+    "@invoicetrack/utils": "workspace:*",
+    "framer-motion": "^15.0.1"
   },
   "peerDependencies": {
     "@emotion/react": "^11.0.0",

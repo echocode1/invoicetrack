@@ -2,37 +2,43 @@
 
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { motion } from 'framer-motion';
 
-export function Logo({ size = 28 }: { size?: number }) {
+export function LogoMark({ size = 30 }: { size?: number }) {
   return (
-    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}>
-      <Box
-        component="svg"
-        viewBox="0 0 32 32"
-        width={size}
-        height={size}
-        aria-hidden
-        sx={{ color: 'primary.main' }}
-      >
-        <rect width="32" height="32" rx="9" fill="currentColor" />
-        <path
-          d="M10 8.5h9l4 4V23a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 9 23V10a1.5 1.5 0 0 1 1-1.5Z"
-          fill="none"
-          stroke="var(--mui-palette-primary-contrastText)"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M12.5 17.5l2.2 2.2 4.3-4.6"
-          fill="none"
-          stroke="var(--mui-palette-primary-contrastText)"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Box>
+    <motion.span
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.96 }}
+      style={{ display: 'inline-flex', lineHeight: 0 }}
+    >
+      <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect width="64" height="64" rx="16" fill="var(--logo-tile)" />
+        <rect x="18" y="16" width="7" height="32" rx="3.5" fill="var(--logo-letter)" />
+        <rect x="18" y="16" width="28" height="7" rx="3.5" fill="var(--logo-letter)" />
+        <rect x="18" y="28.5" width="20" height="7" rx="3.5" fill="var(--logo-accent)" />
+        <rect x="18" y="41" width="28" height="7" rx="3.5" fill="var(--logo-letter)" />
+      </svg>
+    </motion.span>
+  );
+}
+
+export function Logo({ size = 30, name = 'InvoiceTrack' }: { size?: number; name?: string }) {
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 1.25,
+        px: 0.75,
+        py: 0.25,
+        borderRadius: 2,
+        '&:hover': { backgroundColor: 'action.hover' },
+      }}
+    >
+      <LogoMark size={size} />
       <Typography variant="h5" component="span" sx={{ lineHeight: 1 }}>
-        InvoiceTrack
+        {name}
       </Typography>
     </Box>
   );

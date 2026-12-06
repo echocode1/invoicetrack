@@ -1,5 +1,6 @@
-import { StarterPage } from '@/features/starter/StarterPage';
-
+import type { Metadata } from 'next';
+import { Landing } from '@invoicetrack/ui';
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 export default function HomePage() {
-  return <StarterPage />;
+  return <Landing />;
 }

@@ -1,5 +1,13 @@
 import { createTheme, type Shadows } from '@mui/material/styles';
 
+declare module '@mui/material/Paper' {
+  interface PaperPropsVariantOverrides {
+    sheet: true;
+    panel: true;
+    ink: true;
+  }
+}
+
 const fontFamily =
   '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
@@ -66,6 +74,14 @@ export const theme = createTheme({
         },
         '::selection': { backgroundColor: 'var(--mui-palette-primary-main)', color: '#fff' },
         '.tabular': { fontVariantNumeric: 'tabular-nums' },
+        html: {
+          scrollBehavior: 'smooth',
+          '--logo-tile': '#23201c',
+          '--logo-letter': '#fffdf9',
+          '--logo-accent': '#f4701f',
+          '@media (prefers-reduced-motion: reduce)': { scrollBehavior: 'auto' },
+        },
+        '[data-mui-color-scheme="dark"]': { '--logo-tile': '#eef1f5', '--logo-letter': '#0b0f14' },
       },
     },
     MuiButtonBase: { defaultProps: { disableRipple: true } },
@@ -99,6 +115,33 @@ export const theme = createTheme({
     MuiPaper: {
       defaultProps: { elevation: 0 },
       styleOverrides: { root: { backgroundImage: 'none' } },
+      variants: [
+        {
+          props: { variant: 'panel' },
+          style: ({ theme }) => ({
+            borderRadius: 16,
+            border: `1px solid ${(theme.vars ?? theme).palette.divider}`,
+            backgroundColor: (theme.vars ?? theme).palette.background.paper,
+          }),
+        },
+        {
+          props: { variant: 'sheet' },
+          style: ({ theme }) => ({
+            borderRadius: 14,
+            border: `1px solid ${(theme.vars ?? theme).palette.divider}`,
+            backgroundColor: (theme.vars ?? theme).palette.background.paper,
+            boxShadow: theme.shadows[8],
+          }),
+        },
+        {
+          props: { variant: 'ink' },
+          style: ({ theme }) => ({
+            borderRadius: 20,
+            color: (theme.vars ?? theme).palette.primary.contrastText,
+            backgroundColor: (theme.vars ?? theme).palette.primary.dark,
+          }),
+        },
+      ],
     },
     MuiCard: {
       defaultProps: { variant: 'outlined' },
