@@ -70,6 +70,7 @@ export function buildSummary(rows: InvoiceRow[], now = new Date()): DashboardSum
     invoiceCount: rows.length,
     byStatus,
     monthly,
+    topClients: [],
     recent,
   };
 }

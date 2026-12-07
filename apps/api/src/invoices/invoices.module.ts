@@ -78,6 +78,7 @@ export function toInvoice(row: InvoiceRow): Invoice {
   return {
     id: row.id,
     number: row.number,
+    clientId: null,
     clientName: row.clientName,
     currency: row.currency,
     amount: row.amount,

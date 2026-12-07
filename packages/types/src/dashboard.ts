@@ -6,6 +6,11 @@ export interface MonthlyIncome {
   amount: number;
 }
 
+export interface TopClient {
+  name: string;
+  paid: number;
+}
+
 // Money fields are in minor units (kobo)
 export interface DashboardSummary {
   currency: string;
@@ -16,5 +21,6 @@ export interface DashboardSummary {
   invoiceCount: number;
   byStatus: Record<InvoiceStatus, number>;
   monthly: MonthlyIncome[];
+  topClients: TopClient[];
   recent: Invoice[];
 }

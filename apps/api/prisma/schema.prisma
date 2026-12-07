@@ -9,56 +9,131 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-enum InvoiceStatus {
-  DRAFT
-  SENT
-  PARTIALLY_PAID
-  PAID
-  OVERDUE
-  VOID
-}
+enum InvoiceStatus { DRAFT SENT PARTIALLY_PAID PAID OVERDUE VOID }
+enum PaymentMethod { PAYSTACK TRANSFER CASH OTHER }
+enum DiscountType { PERCENT FIXED }
 
 model User {
-  id           String               @id @default(cuid())
-  email        String               @unique
-  name         String?
+  id String @id @default(cuid())
+  email String @unique
+  name String?
   passwordHash String
-  resetTokens  PasswordResetToken[]
-  invoices     Invoice[]
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
+  resetTokens PasswordResetToken[]
+  invoices Invoice[]
+  clients Client[]
+  payments Payment[]
+  profile BusinessProfile?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
-// One-time reset links, only a hash of each token is stored
 model PasswordResetToken {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String   @unique
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
   expiresAt DateTime
   createdAt DateTime @default(now())
-
   @@index([userId])
   @@index([expiresAt])
 }
 
-model Invoice {
-  id         String        @id @default(cuid())
-  userId     String
-  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  number     String
-  clientName String
-  currency   String        @default("NGN")
-  amount     Int
-  amountPaid Int           @default(0)
-  status     InvoiceStatus @default(DRAFT)
-  issuedAt   DateTime      @default(now())
-  dueAt      DateTime
-  paidAt     DateTime?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+model BusinessProfile {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName String @default("")
+  email String?
+  phone String?
+  address String?
+  logo String?
+  bankDetails String?
+  currency String @default("NGN")
+  invoicePrefix String @default("INV")
+  nextNumber Int @default(1)
+  defaultDueDays Int @default(14)
+  defaultTaxBps Int @default(0)
+  defaultNotes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
 
+model Client {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  email String?
+  phone String?
+  address String?
+  notes String?
+  isSample Boolean @default(false)
+  invoices Invoice[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId, name])
+}
+
+model Invoice {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId String?
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  number String
+  clientName String
+  currency String @default("NGN")
+  subtotal Int @default(0)
+  discountType DiscountType @default(PERCENT)
+  discountValue Int @default(0)
+  discountAmount Int @default(0)
+  taxBps Int @default(0)
+  taxAmount Int @default(0)
+  amount Int
+  amountPaid Int @default(0)
+  status InvoiceStatus @default(DRAFT)
+  notes String?
+  publicToken String @unique
+  isSample Boolean @default(false)
+  issuedAt DateTime @default(now())
+  dueAt DateTime
+  sentAt DateTime?
+  paidAt DateTime?
+  lastReminderAt DateTime?
+  reminderCount Int @default(0)
+  items InvoiceItem[]
+  payments Payment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@unique([userId, number])
   @@index([userId, createdAt])
   @@index([userId, status])
+  @@index([userId, clientId])
+}
+
+model InvoiceItem {
+  id String @id @default(cuid())
+  invoiceId String
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity Float
+  unitPrice Int
+  position Int @default(0)
+  @@index([invoiceId])
+}
+
+model Payment {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoiceId String
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount Int
+  method PaymentMethod
+  reference String? @unique
+  note String?
+  paidAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  @@index([userId, paidAt])
+  @@index([invoiceId])
 }
