@@ -12,6 +12,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { randomBytes } from 'node:crypto';
 import type { Invoice as InvoiceRow } from '@prisma/client';
 import type { Invoice, InvoiceStatus, PaginatedResult } from '@invoicetrack/types';
 import { CurrentUser, JwtAuthGuard, type RequestUser } from '../auth/jwt-auth.guard';
@@ -118,6 +119,7 @@ export class InvoicesService {
       data: {
         userId,
         number: sampleNumber(now),
+        publicToken: randomBytes(18).toString('base64url'),
         clientName: pick(CLIENTS),
         amount,
         amountPaid: paid ? amount : status === 'PARTIALLY_PAID' ? Math.round(amount / 2) : 0,
@@ -141,6 +143,7 @@ export class InvoicesService {
         return {
           userId,
           number: sampleNumber(now + index * 997),
+          publicToken: randomBytes(18).toString('base64url'),
           clientName: spec.client,
           amount,
           amountPaid: paid ? amount : (spec.paidNaira ?? 0) * 100,
