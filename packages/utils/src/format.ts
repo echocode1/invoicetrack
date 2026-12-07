@@ -25,3 +25,11 @@ export function titleCase(value: string): string {
     .map(capitalize)
     .join(' ');
 }
+
+export function formatMoneyWhole(amount: number, currency = 'NGN', locale = 'en-NG'): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount / 100);
+}

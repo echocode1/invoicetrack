@@ -298,6 +298,34 @@ export const theme = createTheme({
       defaultProps: { underline: 'hover' },
       styleOverrides: { root: { fontWeight: 600 } },
     },
+    MuiListItemButton: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          borderRadius: 9,
+          marginBottom: 2,
+          paddingTop: 8,
+          paddingBottom: 8,
+          color: (theme.vars ?? theme).palette.text.secondary,
+          '&:hover': { backgroundColor: (theme.vars ?? theme).palette.action.hover },
+          '&.Mui-selected': {
+            color: (theme.vars ?? theme).palette.primary.main,
+            backgroundColor: `color-mix(in srgb, ${(theme.vars ?? theme).palette.primary.main} 12%, transparent)`,
+            '&:hover': {
+              backgroundColor: `color-mix(in srgb, ${(theme.vars ?? theme).palette.primary.main} 18%, transparent)`,
+            },
+          },
+        }),
+      },
+    },
+    MuiListItemIcon: {
+      styleOverrides: { root: { minWidth: 38, color: 'inherit' } },
+    },
+    MuiListItemText: {
+      styleOverrides: { primary: { fontSize: '0.875rem', fontWeight: 600 } },
+    },
+    MuiDrawer: {
+      styleOverrides: { paper: { backgroundImage: 'none' } },
+    },
     MuiSkeleton: { defaultProps: { animation: 'wave' } },
     MuiDivider: {
       styleOverrides: {

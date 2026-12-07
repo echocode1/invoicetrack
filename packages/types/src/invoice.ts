@@ -16,8 +16,10 @@ export interface Invoice {
   clientName: string;
   currency: string;
   amount: number;
+  amountPaid: number;
   status: InvoiceStatus;
   issuedAt: string;
   dueAt: string;
+  paidAt: string | null;
   createdAt: string;
 }

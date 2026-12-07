@@ -9,18 +9,26 @@ export function useInvoices(page = 1, pageSize = 10) {
   });
 }
 
-export function useCreateSampleInvoice() {
+function useInvalidateInvoices() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: invoicesService.createSample,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all }),
-  });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard }),
+    ]);
+}
+
+export function useCreateSampleInvoice() {
+  const invalidate = useInvalidateInvoices();
+  return useMutation({ mutationFn: invoicesService.createSample, onSuccess: invalidate });
+}
+
+export function useCreateSampleSet() {
+  const invalidate = useInvalidateInvoices();
+  return useMutation({ mutationFn: invoicesService.createSampleSet, onSuccess: invalidate });
 }
 
 export function useClearSampleInvoices() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: invoicesService.clearSamples,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invoices.all }),
-  });
+  const invalidate = useInvalidateInvoices();
+  return useMutation({ mutationFn: invoicesService.clearSamples, onSuccess: invalidate });
 }

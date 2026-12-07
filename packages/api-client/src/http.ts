@@ -1,4 +1,4 @@
-import axios, { type AxiosInstance } from 'axios';
+import axios, { type AxiosError, type AxiosInstance } from 'axios';
 import type { ApiError } from '@invoicetrack/types';
 
 let instance: AxiosInstance | null = null;
@@ -8,6 +8,7 @@ export class ApiRequestError extends Error {
     message: string,
     public readonly statusCode: number,
     public readonly details?: unknown,
+    public readonly code?: string,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -17,17 +18,58 @@ export class ApiRequestError extends Error {
 export interface HttpOptions {
   baseURL?: string;
   getToken?: () => string | null;
+  onUnauthorized?: () => void;
 }
 
-export function createHttp({ baseURL, getToken }: HttpOptions = {}): AxiosInstance {
+// The API address is fixed at build time, only development may assume a local one
+export function resolveApiUrl(value = process.env.NEXT_PUBLIC_API_URL): string {
+  const url = value?.trim().replace(/\/+$/, '');
+  if (url) return url;
+  return process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4000/api';
+}
+
+function toRequestError(error: AxiosError<ApiError>, baseURL: string): ApiRequestError {
+  const { response } = error;
+  if (!response) {
+    const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
+    return new ApiRequestError(
+      timedOut
+        ? `The server at ${baseURL} took too long to answer. It may still be waking up. Try again.`
+        : `No answer from ${baseURL}. Check your connection. If you manage this site, check that the API is running and that CORS_ORIGIN includes this website.`,
+      0,
+      undefined,
+      timedOut ? 'TIMEOUT' : 'NETWORK_ERROR',
+    );
+  }
+  const body = response.data;
+  const first = Array.isArray(body?.details) ? String(body.details[0]) : undefined;
+  return new ApiRequestError(
+    first ??
+      body?.message ??
+      `The server at ${baseURL} answered ${response.status} without details. Check that the API address ends in /api.`,
+    response.status,
+    body?.details,
+    body?.code,
+  );
+}
+
+export function createHttp({ baseURL, getToken, onUnauthorized }: HttpOptions = {}): AxiosInstance {
+  const url = baseURL ?? resolveApiUrl();
   const http = axios.create({
-    baseURL: baseURL ?? process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api',
-    // Render's free tier can take a while to wake up
-    timeout: 60_000,
+    baseURL: url,
+    timeout: 15_000,
     headers: { 'Content-Type': 'application/json' },
   });
 
   http.interceptors.request.use((config) => {
+    if (!url) {
+      throw new ApiRequestError(
+        'This website has no API address. Set NEXT_PUBLIC_API_URL in the hosting settings and redeploy.',
+        0,
+        undefined,
+        'API_URL_MISSING',
+      );
+    }
     const token = getToken?.();
     if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
@@ -37,11 +79,8 @@ export function createHttp({ baseURL, getToken }: HttpOptions = {}): AxiosInstan
     (response) => response,
     (error: unknown) => {
       if (axios.isAxiosError<ApiError>(error)) {
-        throw new ApiRequestError(
-          error.response?.data?.message ?? error.message,
-          error.response?.status ?? 0,
-          error.response?.data?.details,
-        );
+        if (error.response?.status === 401 && getToken?.()) onUnauthorized?.();
+        throw toRequestError(error, url);
       }
       throw error;
     },
@@ -61,8 +100,5 @@ export function getHttp(): AxiosInstance {
 }
 
 export function getErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
-  if (error instanceof ApiRequestError) {
-    return error.statusCode === 0 ? 'Could not reach the server' : error.message;
-  }
-  return error instanceof Error ? error.message : fallback;
+  return error instanceof Error && error.message ? error.message : fallback;
 }

@@ -18,17 +18,47 @@ enum InvoiceStatus {
   VOID
 }
 
+model User {
+  id           String               @id @default(cuid())
+  email        String               @unique
+  name         String?
+  passwordHash String
+  resetTokens  PasswordResetToken[]
+  invoices     Invoice[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+// One-time reset links, only a hash of each token is stored
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
 model Invoice {
   id         String        @id @default(cuid())
-  number     String        @unique
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  number     String
   clientName String
   currency   String        @default("NGN")
   amount     Int
+  amountPaid Int           @default(0)
   status     InvoiceStatus @default(DRAFT)
   issuedAt   DateTime      @default(now())
   dueAt      DateTime
+  paidAt     DateTime?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
 
-  @@index([createdAt])
+  @@unique([userId, number])
+  @@index([userId, createdAt])
+  @@index([userId, status])
 }

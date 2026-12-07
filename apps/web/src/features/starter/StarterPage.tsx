@@ -6,7 +6,6 @@ import Typography from '@mui/material/Typography';
 import { Logo, PageContainer, ThemeModeToggle } from '@invoicetrack/ui';
 import { ApiStatusCard } from './ApiStatusCard';
 import { ComponentsCard } from './ComponentsCard';
-import { InvoicesDemoCard } from './InvoicesDemoCard';
 import { LinksCard } from './LinksCard';
 
 export function StarterPage() {
@@ -42,7 +41,6 @@ export function StarterPage() {
         <LinksCard />
       </Box>
 
-      <InvoicesDemoCard />
       <ComponentsCard />
     </PageContainer>
   );

@@ -4,14 +4,15 @@ Invoicing and payment tracking for freelancers: clients, invoices, PDF export, p
 
 **Stack:** Next.js 15 (App Router) · NestJS 10 · MUI 6 · TanStack Query 5 · Axios · Prisma 6 + PostgreSQL (Neon) · strict TypeScript · Turborepo + pnpm
 
-**Status:** stage 1, starter. The web app, API and database are wired together and nothing else.
+**Status:** landing page, authentication and the dashboard home are in. Invoices, clients, payments and settings are next.
 
 ## Build stages
 
-1. Starter: health checks, a sample invoices endpoint, theme, toast and shared UI (this repo)
-2. Landing page
-3. Dashboard: clients, invoices, PDF, payments, Paystack, settings
-4. Polish: tests, seed data, README screenshots
+1. Starter: health checks, theme, toast and shared UI (done)
+2. Landing page (done)
+3. Authentication and dashboard home (done)
+4. Dashboard: invoices, clients, PDF, payments, Paystack, settings
+5. Polish: tests, seed data, README screenshots
 
 ## Structure
 
@@ -46,7 +47,7 @@ Point `DATABASE_URL` and `DIRECT_URL` at a Postgres. Use a separate Neon project
 docker run -d --name it-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
 ```
 
-On the page the API and Database rows should go green. Press **Add sample** to write a row to Postgres and read it back.
+Sign up, then press **Load sample data** on the dashboard to fill it with invoices. `/status` shows live checks for the API and the database.
 
 ## Commands
 
@@ -61,15 +62,30 @@ On the page the API and Database rows should go green. Press **Add sample** to w
 
 ## API
 
-| Method | Path                    | Notes                                   |
-| ------ | ----------------------- | --------------------------------------- |
-| GET    | `/api/health`           | Liveness, no database, not rate limited |
-| GET    | `/api/health/db`        | `SELECT 1`, answers 503 if unreachable  |
-| GET    | `/api/invoices`         | `page`, `pageSize` (max 50)             |
-| POST   | `/api/invoices/sample`  | Adds a random sample invoice            |
-| DELETE | `/api/invoices/samples` | Removes every invoice (starter only)    |
+| Method | Path                        | Auth | Notes                                   |
+| ------ | --------------------------- | ---- | --------------------------------------- |
+| GET    | `/api/health`               | no   | Liveness, no database, not rate limited |
+| GET    | `/api/health/db`            | no   | `SELECT 1`, answers 503 if unreachable  |
+| POST   | `/api/auth/signup`          | no   | Returns a token and the user            |
+| POST   | `/api/auth/login`           | no   | Returns a token and the user            |
+| GET    | `/api/auth/me`              | yes  | Current user                            |
+| POST   | `/api/auth/forgot-password` | no   | Always answers the same                 |
+| POST   | `/api/auth/reset-password`  | no   | Needs the emailed token                 |
+| GET    | `/api/dashboard/summary`    | yes  | Totals, status counts, income, recent   |
+| GET    | `/api/invoices`             | yes  | `page`, `pageSize` (max 50)             |
+| POST   | `/api/invoices/sample`      | yes  | Adds one sample invoice                 |
+| POST   | `/api/invoices/samples`     | yes  | Adds a set of 11 for the dashboard      |
+| DELETE | `/api/invoices/samples`     | yes  | Removes your invoices (temporary)       |
+
+The sample endpoints go away once invoice creation lands.
 
 Every success is `{ success: true, data }`, every failure is `{ success: false, statusCode, message, details? }`. Rate limit is 100 requests a minute per IP, and `/health` is exempt so a keep-alive ping is never blocked.
+
+## Authentication
+
+Passwords are hashed with bcrypt and sessions are signed JWTs sent as a bearer token, kept in the browser's local storage. Every invoice belongs to a user and every query is scoped to the signed in user.
+
+Password reset emails a one hour link. Only a hash of the token is stored, it works once, and requests are throttled. Mail goes out over SMTP, so any provider works. With Brevo use host `smtp-relay.brevo.com`, port `2525`, your SMTP login as `SMTP_USER`, an SMTP key as `SMTP_PASS`, and a verified sender as `MAIL_FROM`. Without `SMTP_HOST` the link is printed in the API console, which is enough for local work.
 
 Money is stored in minor units (kobo, cents) as integers and formatted with `formatMoney`.
 
@@ -83,7 +99,8 @@ Everything runs on free tiers.
 
 - Build command: `pnpm install --frozen-lockfile && pnpm turbo run build --filter=@invoicetrack/api`
 - Start command: `pnpm --filter @invoicetrack/api run start:prod`
-- Env: `DATABASE_URL`, `DIRECT_URL`, `CORS_ORIGIN` (your Vercel URL, comma separated if several), `NODE_ENV=production`
+- Env: `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `CORS_ORIGIN` (your Vercel URL, comma separated if several), `APP_URL` (your Vercel URL, used in reset links), `NODE_ENV=production`
+- Mail: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
 
 `start:prod` runs `prisma migrate deploy` before the server starts, so migrations apply on every deploy.
 

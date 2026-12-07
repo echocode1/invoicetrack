@@ -14,6 +14,11 @@ export const invoicesService = {
     return data.data;
   },
 
+  async createSampleSet(): Promise<{ created: number }> {
+    const { data } = await getHttp().post<ApiResponse<{ created: number }>>('/invoices/samples');
+    return data.data;
+  },
+
   async clearSamples(): Promise<{ deleted: number }> {
     const { data } = await getHttp().delete<ApiResponse<{ deleted: number }>>('/invoices/samples');
     return data.data;

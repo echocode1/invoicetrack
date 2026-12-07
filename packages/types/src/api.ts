@@ -6,6 +6,7 @@ export interface ApiResponse<T> {
 export interface ApiError {
   success: false;
   statusCode: number;
+  code?: string;
   message: string;
   details?: unknown;
 }
