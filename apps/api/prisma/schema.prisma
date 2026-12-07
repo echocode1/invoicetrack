@@ -9,9 +9,24 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-enum InvoiceStatus { DRAFT SENT PARTIALLY_PAID PAID OVERDUE VOID }
-enum PaymentMethod { PAYSTACK TRANSFER CASH OTHER }
-enum DiscountType { PERCENT FIXED }
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+enum PaymentMethod {
+  PAYSTACK
+  TRANSFER
+  CASH
+  OTHER
+}
+enum DiscountType {
+  PERCENT
+  FIXED
+}
 
 model User {
   id String @id @default(cuid())
