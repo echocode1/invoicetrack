@@ -1,7 +1,13 @@
-import { Body, Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { LoginDto, SignUpDto } from './auth.dto';
+import {
+  ChangePasswordDto,
+  DeleteAccountDto,
+  LoginDto,
+  SignUpDto,
+  UpdateAccountDto,
+} from './auth.dto';
 import { AuthService } from './auth.service';
 import { CurrentUser, JwtAuthGuard, type RequestUser } from './jwt-auth.guard';
 import { ForgotPasswordDto, ResetPasswordDto } from './password-reset.dto';
@@ -49,5 +55,29 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: RequestUser) {
     return this.auth.me(user.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Patch('me')
+  updateMe(@CurrentUser() user: RequestUser, @Body() dto: UpdateAccountDto) {
+    return this.auth.updateName(user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Throttle(STRICT)
+  @HttpCode(200)
+  @Post('change-password')
+  changePassword(@CurrentUser() user: RequestUser, @Body() dto: ChangePasswordDto) {
+    return this.auth.changePassword(user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Throttle(STRICT)
+  @Delete('me')
+  deleteMe(@CurrentUser() user: RequestUser, @Body() dto: DeleteAccountDto) {
+    return this.auth.deleteAccount(user.id, dto);
   }
 }

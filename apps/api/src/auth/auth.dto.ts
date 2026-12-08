@@ -15,3 +15,16 @@ export class LoginDto implements LoginInput {
   @Transform(normalizeEmail) @IsEmail() email!: string;
   @IsString() @MaxLength(72) password!: string;
 }
+
+export class UpdateAccountDto {
+  @IsString() @MaxLength(80) name!: string;
+}
+
+export class ChangePasswordDto {
+  @IsString() @MaxLength(72) currentPassword!: string;
+  @IsString() @MinLength(8) @MaxLength(72) newPassword!: string;
+}
+
+export class DeleteAccountDto {
+  @IsString() @MaxLength(72) password!: string;
+}

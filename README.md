@@ -4,15 +4,15 @@ Invoicing and payment tracking for freelancers: clients, invoices, PDF export, p
 
 **Stack:** Next.js 15 (App Router) · NestJS 10 · MUI 6 · TanStack Query 5 · Axios · Prisma 6 + PostgreSQL (Neon) · strict TypeScript · Turborepo + pnpm
 
-**Status:** landing page, authentication and the dashboard home are in. Invoices, clients, payments and settings are next.
+**Status:** the full app is in: landing page, authentication, dashboard, clients, invoices with PDF and email, payments, Paystack checkout, reminders and settings.
 
 ## Build stages
 
 1. Starter: health checks, theme, toast and shared UI (done)
 2. Landing page (done)
 3. Authentication and dashboard home (done)
-4. Dashboard: invoices, clients, PDF, payments, Paystack, settings
-5. Polish: tests, seed data, README screenshots
+4. Dashboard: invoices, clients, PDF, payments, Paystack, reminders, settings (done)
+5. Polish: seed data, README screenshots
 
 ## Structure
 
@@ -47,7 +47,7 @@ Point `DATABASE_URL` and `DIRECT_URL` at a Postgres. Use a separate Neon project
 docker run -d --name it-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
 ```
 
-Sign up, then press **Load sample data** on the dashboard to fill it with invoices. `/status` shows live checks for the API and the database.
+Sign up, then press **Load sample data** on the dashboard to fill it with clients and invoices. Sample data can be removed again without touching anything you created. `/status` shows live checks for the API and the database.
 
 ## Commands
 
@@ -62,22 +62,34 @@ Sign up, then press **Load sample data** on the dashboard to fill it with invoic
 
 ## API
 
-| Method | Path                        | Auth | Notes                                   |
-| ------ | --------------------------- | ---- | --------------------------------------- |
-| GET    | `/api/health`               | no   | Liveness, no database, not rate limited |
-| GET    | `/api/health/db`            | no   | `SELECT 1`, answers 503 if unreachable  |
-| POST   | `/api/auth/signup`          | no   | Returns a token and the user            |
-| POST   | `/api/auth/login`           | no   | Returns a token and the user            |
-| GET    | `/api/auth/me`              | yes  | Current user                            |
-| POST   | `/api/auth/forgot-password` | no   | Always answers the same                 |
-| POST   | `/api/auth/reset-password`  | no   | Needs the emailed token                 |
-| GET    | `/api/dashboard/summary`    | yes  | Totals, status counts, income, recent   |
-| GET    | `/api/invoices`             | yes  | `page`, `pageSize` (max 50)             |
-| POST   | `/api/invoices/sample`      | yes  | Adds one sample invoice                 |
-| POST   | `/api/invoices/samples`     | yes  | Adds a set of 11 for the dashboard      |
-| DELETE | `/api/invoices/samples`     | yes  | Removes your invoices (temporary)       |
+Everything except health, auth, the public invoice link and webhooks needs a bearer token, and every query is scoped to the signed in user.
 
-The sample endpoints go away once invoice creation lands.
+| Method          | Path                                    | Notes                                                       |
+| --------------- | --------------------------------------- | ----------------------------------------------------------- |
+| GET             | `/api/health`, `/api/health/db`         | Liveness and database checks, no auth                       |
+| POST            | `/api/auth/signup`, `/login`            | Returns a token and the user                                |
+| POST            | `/api/auth/forgot-password`             | Always answers the same. `/reset-password` takes the token  |
+| GET, PATCH      | `/api/auth/me`                          | Current user, rename                                        |
+| POST, DELETE    | `/api/auth/change-password`, `/me`      | Both ask for the current password                           |
+| GET, PUT        | `/api/settings/profile`                 | Business details, logo, numbering, defaults                 |
+| GET, POST       | `/api/clients`                          | Search with `search`, paginated, balances included          |
+| GET, PATCH, DEL | `/api/clients/:id`                      | A client with invoices cannot be deleted                    |
+| GET, POST       | `/api/invoices`                         | Filter by `status`, `clientId`, `search`                    |
+| GET, PUT, DEL   | `/api/invoices/:id`                     | Only drafts can be edited or deleted                        |
+| POST            | `/api/invoices/:id/send`                | Emails the PDF and a pay link, moves draft to sent          |
+| POST            | `/api/invoices/:id/mark-sent`           | For invoices shared by link or message                      |
+| POST            | `/api/invoices/:id/remind`              | Reminder email for a late invoice                           |
+| POST            | `/api/invoices/:id/void`                | Not allowed once payments exist                             |
+| POST            | `/api/invoices/:id/duplicate`           | Copies items into a new draft                               |
+| GET             | `/api/invoices/:id/pdf`                 | The invoice as a PDF                                        |
+| POST            | `/api/invoices/:id/payments`            | Record a transfer, cash or other payment                    |
+| GET, DELETE     | `/api/payments`, `/payments/:id`        | List with `method`, `/payments/summary`. Paystack is locked |
+| POST, DELETE    | `/api/invoices/samples`, `/samples/all` | Add or remove sample data only                              |
+| GET             | `/api/public/invoices/:token`           | What a client sees, no auth. Also `/pdf`                    |
+| POST            | `/api/public/invoices/:token/pay`       | Starts a Paystack checkout. `/verify` confirms it           |
+| POST            | `/api/webhooks/paystack`                | Signature checked, safe to receive twice                    |
+| POST            | `/api/reminders/run`                    | Needs the `x-cron-secret` header                            |
+| GET             | `/api/dashboard/summary`                | Totals, status counts, income, top clients, recent          |
 
 Every success is `{ success: true, data }`, every failure is `{ success: false, statusCode, message, details? }`. Rate limit is 100 requests a minute per IP, and `/health` is exempt so a keep-alive ping is never blocked.
 
@@ -87,7 +99,28 @@ Passwords are hashed with bcrypt and sessions are signed JWTs sent as a bearer t
 
 Password reset emails a one hour link. Only a hash of the token is stored, it works once, and requests are throttled. Mail goes out over SMTP, so any provider works. With Brevo use host `smtp-relay.brevo.com`, port `2525`, your SMTP login as `SMTP_USER`, an SMTP key as `SMTP_PASS`, and a verified sender as `MAIL_FROM`. Without `SMTP_HOST` the link is printed in the API console, which is enough for local work.
 
-Money is stored in minor units (kobo, cents) as integers and formatted with `formatMoney`.
+Money is stored in minor units (kobo, cents) as integers and formatted with `formatMoney`. Tax and percent discounts are stored in basis points, so 7.5% is `750`. One invoice can be at most 20,000,000 in total, which is the limit of the integer column.
+
+## Invoices and payments
+
+- Numbers come from a counter in the business profile (`INV-0001`), advanced in the same transaction that creates the invoice.
+- Status moves with the money: draft, sent, part paid, paid. **Overdue** is never typed in. A sent or part paid invoice past its due date is shown as overdue everywhere, including list filters and the dashboard.
+- Payments update `amountPaid` with a compare and swap, so two payments at once cannot both pass the balance check. Removing a manual payment moves the status back.
+- Each invoice has a private link, `/pay/<token>`. Drafts return 404 there.
+
+## Paystack
+
+Test mode only, nothing real is charged.
+
+1. Create a free Paystack account and copy the **test secret key** (`sk_test_...`) into `PAYSTACK_SECRET_KEY` on the API.
+2. The client opens the invoice link and pays. Paystack sends them back to `/pay/<token>?reference=...`, and the API verifies the reference with Paystack before recording the payment.
+3. Optional, for payments where the client closes the tab: set the webhook URL in Paystack to `https://<api>/api/webhooks/paystack`. The signature is checked and a reference is recorded once.
+
+Test cards are listed in the Paystack docs.
+
+## Reminders
+
+`POST /api/reminders/run` emails clients about invoices that are past due, at most three times each and three days apart. It does nothing unless `CRON_SECRET` is set on the API. The workflow in `.github/workflows/reminders.yml` calls it every morning. Add two repository secrets, `API_URL` (like `https://invoicetrack-api.onrender.com`) and `CRON_SECRET`. The call also wakes the Render service.
 
 ## Deploy
 
@@ -101,6 +134,7 @@ Everything runs on free tiers.
 - Start command: `pnpm --filter @invoicetrack/api run start:prod`
 - Env: `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `CORS_ORIGIN` (your Vercel URL, comma separated if several), `APP_URL` (your Vercel URL, used in reset links), `NODE_ENV=production`
 - Mail: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`
+- Payments and reminders: `PAYSTACK_SECRET_KEY`, `CRON_SECRET`
 
 `start:prod` runs `prisma migrate deploy` before the server starts, so migrations apply on every deploy.
 

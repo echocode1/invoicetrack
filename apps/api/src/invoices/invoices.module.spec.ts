@@ -1,66 +1,157 @@
-import { InvoicesService } from './invoices.module';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import type { MailService } from '../mail/mail.service';
+import type { PdfService } from '../pdf/pdf.module';
 import type { PrismaService } from '../prisma/prisma.module';
+import type { SettingsService } from '../settings/settings.module';
+import type { InvoiceDto } from './invoices.dto';
+import { InvoicesService, statusFilter } from './invoices.module';
 
-const row = {
-  id: 'inv_1',
+const profile = {
   userId: 'u1',
-  number: 'INV-ABCDE',
-  clientName: 'Kora Labs',
   currency: 'NGN',
-  amount: 250_000_00,
-  amountPaid: 0,
-  status: 'SENT' as const,
-  issuedAt: new Date('2026-12-01T00:00:00Z'),
-  dueAt: new Date('2026-12-15T00:00:00Z'),
-  paidAt: null,
-  createdAt: new Date('2026-12-01T00:00:00Z'),
-  updatedAt: new Date('2026-12-01T00:00:00Z'),
+  defaultDueDays: 14,
+  invoicePrefix: 'INV',
+  nextNumber: 5,
 };
 
-function build() {
-  const invoice = {
-    findMany: jest.fn().mockResolvedValue([row]),
-    count: jest.fn().mockResolvedValue(1),
-    create: jest.fn().mockResolvedValue(row),
-    createMany: jest.fn().mockResolvedValue({ count: 11 }),
-    deleteMany: jest.fn().mockResolvedValue({ count: 3 }),
+function build(overrides: Record<string, unknown> = {}) {
+  const tx = {
+    businessProfile: {
+      update: jest.fn().mockResolvedValue({ invoicePrefix: 'INV', nextNumber: 6 }),
+    },
+    invoice: { create: jest.fn().mockResolvedValue({ id: 'inv_1' }) },
   };
-  return { service: new InvoicesService({ invoice } as unknown as PrismaService), invoice };
+  const prisma = {
+    client: { findFirst: jest.fn().mockResolvedValue({ id: 'c1', name: 'Kora Labs' }) },
+    invoice: { findFirst: jest.fn(), delete: jest.fn(), update: jest.fn() },
+    $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    ...overrides,
+  };
+  const settings = { getRow: jest.fn().mockResolvedValue(profile) };
+  const service = new InvoicesService(
+    prisma as unknown as PrismaService,
+    settings as unknown as SettingsService,
+    {} as PdfService,
+    {} as MailService,
+    { get: jest.fn() } as unknown as ConfigService,
+  );
+  return { service, prisma, tx };
 }
 
-describe('InvoicesService', () => {
-  it('lists only the signed in user’s invoices', async () => {
-    const { service, invoice } = build();
-    const result = await service.list('u1', 2, 5);
-    expect(invoice.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'u1' }, skip: 5, take: 5 }),
+const dto = (over: Partial<InvoiceDto> = {}): InvoiceDto => ({
+  clientId: 'c1',
+  issuedAt: '2026-12-01T00:00:00Z',
+  dueAt: '2026-12-15T00:00:00Z',
+  items: [{ description: 'Design', quantity: 2, unitPrice: 50_000 }],
+  discountType: 'PERCENT',
+  discountValue: 1000,
+  taxBps: 750,
+  ...over,
+});
+
+describe('InvoicesService.create', () => {
+  it('numbers the invoice from the counter and stores computed totals', async () => {
+    const { service, tx } = build();
+    jest.spyOn(service, 'get').mockResolvedValue({} as never);
+    await service.create('u1', dto());
+    const data = tx.invoice.create.mock.calls[0]?.[0].data;
+    expect(data.number).toBe('INV-0005');
+    expect(data).toMatchObject({
+      subtotal: 100_000,
+      discountAmount: 10_000,
+      taxAmount: 6_750,
+      amount: 96_750,
+      userId: 'u1',
+      clientName: 'Kora Labs',
+    });
+    expect(data.publicToken).toHaveLength(24);
+  });
+
+  it('rejects a client that belongs to someone else', async () => {
+    const { service } = build({ client: { findFirst: jest.fn().mockResolvedValue(null) } });
+    await expect(service.create('u1', dto())).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects a discount bigger than the invoice', async () => {
+    const { service } = build();
+    await expect(
+      service.create('u1', dto({ discountType: 'FIXED', discountValue: 999_999 })),
+    ).rejects.toThrow('discount is larger');
+  });
+
+  it('rejects a due date before the issue date', async () => {
+    const { service } = build();
+    await expect(service.create('u1', dto({ dueAt: '2026-11-01T00:00:00Z' }))).rejects.toThrow(
+      'due date',
     );
-    expect(invoice.count).toHaveBeenCalledWith({ where: { userId: 'u1' } });
-    expect(result).toMatchObject({ total: 1, page: 2, pageSize: 5 });
-    expect(result.items[0]?.issuedAt).toBe('2026-12-01T00:00:00.000Z');
-    expect(result.items[0]?.paidAt).toBeNull();
   });
 
-  it('creates a sample invoice for the user', async () => {
-    const { service, invoice } = build();
-    const created = await service.createSample('u1');
-    const data = invoice.create.mock.calls[0]?.[0].data;
-    expect(data.userId).toBe('u1');
-    expect(data.number).toMatch(/^INV-/);
-    expect(created.id).toBe('inv_1');
+  it('rejects totals above the cap', async () => {
+    const { service } = build();
+    await expect(
+      service.create(
+        'u1',
+        dto({ items: [{ description: 'x', quantity: 1000, unitPrice: 5_000_000 }] }),
+      ),
+    ).rejects.toThrow('at most');
+  });
+});
+
+describe('InvoicesService edits', () => {
+  it('only edits drafts', async () => {
+    const { service, prisma } = build();
+    prisma.invoice.findFirst.mockResolvedValue({
+      id: 'i',
+      status: 'SENT',
+      items: [],
+      payments: [],
+    });
+    await expect(service.update('u1', 'i', dto())).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('creates the sample set with unique numbers', async () => {
-    const { service, invoice } = build();
-    await expect(service.createSampleSet('u1')).resolves.toEqual({ created: 11 });
-    const rows = invoice.createMany.mock.calls[0]?.[0].data as { number: string; userId: string }[];
-    expect(new Set(rows.map((r) => r.number)).size).toBe(rows.length);
-    expect(rows.every((r) => r.userId === 'u1')).toBe(true);
+  it('will not void an invoice that has payments', async () => {
+    const { service, prisma } = build();
+    prisma.invoice.findFirst.mockResolvedValue({
+      id: 'i',
+      status: 'PARTIALLY_PAID',
+      amountPaid: 100,
+      items: [],
+      payments: [],
+    });
+    await expect(service.void('u1', 'i')).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('clears only the user’s invoices', async () => {
-    const { service, invoice } = build();
-    await expect(service.clearSamples('u1')).resolves.toEqual({ deleted: 3 });
-    expect(invoice.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+  it('keeps sent invoices from being deleted', async () => {
+    const { service, prisma } = build();
+    prisma.invoice.findFirst.mockResolvedValue({
+      id: 'i',
+      status: 'SENT',
+      items: [],
+      payments: [],
+    });
+    await expect(service.remove('u1', 'i')).rejects.toBeInstanceOf(ConflictException);
+    expect(prisma.invoice.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('statusFilter', () => {
+  const now = new Date('2026-12-06T00:00:00Z');
+
+  it('treats a late sent invoice as overdue', () => {
+    expect(statusFilter('OVERDUE', now)).toEqual({
+      OR: [
+        { status: 'OVERDUE' },
+        { status: { in: ['SENT', 'PARTIALLY_PAID'] }, dueAt: { lt: now } },
+      ],
+    });
+  });
+
+  it('keeps sent invoices on time when filtering by sent', () => {
+    expect(statusFilter('SENT', now)).toEqual({ status: 'SENT', dueAt: { gte: now } });
+  });
+
+  it('filters other statuses directly', () => {
+    expect(statusFilter('PAID', now)).toEqual({ status: 'PAID' });
   });
 });

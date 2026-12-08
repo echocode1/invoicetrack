@@ -12,7 +12,7 @@ export interface StatCardProps {
   label: string;
   value: string;
   hint: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   tone?: 'primary' | 'error' | 'success' | 'info';
   index?: number;
 }
@@ -50,20 +50,22 @@ export function StatCard({ label, value, hint, icon, tone = 'primary', index = 0
               {hint}
             </Typography>
           </Box>
-          <Box
-            sx={(theme) => ({
-              flexShrink: 0,
-              display: { xs: 'none', sm: 'grid' },
-              placeItems: 'center',
-              width: 40,
-              height: 40,
-              borderRadius: 2.5,
-              color: `${tone}.main`,
-              bgcolor: tint(vars(theme).palette[tone].main, 13),
-            })}
-          >
-            {icon}
-          </Box>
+          {icon && (
+            <Box
+              sx={(theme) => ({
+                flexShrink: 0,
+                display: { xs: 'none', sm: 'grid' },
+                placeItems: 'center',
+                width: 40,
+                height: 40,
+                borderRadius: 2.5,
+                color: `${tone}.main`,
+                bgcolor: tint(vars(theme).palette[tone].main, 13),
+              })}
+            >
+              {icon}
+            </Box>
+          )}
         </CardContent>
       </Card>
     </motion.div>

@@ -1,5 +1,5 @@
 import { lastValueFrom, of } from 'rxjs';
-import type { CallHandler, ExecutionContext } from '@nestjs/common';
+import { StreamableFile, type CallHandler, type ExecutionContext } from '@nestjs/common';
 import { ResponseInterceptor } from './response.interceptor';
 
 describe('ResponseInterceptor', () => {
@@ -9,5 +9,14 @@ describe('ResponseInterceptor', () => {
       new ResponseInterceptor().intercept({} as ExecutionContext, handler),
     );
     expect(result).toEqual({ success: true, data: { id: 1 } });
+  });
+
+  it('leaves file downloads untouched', async () => {
+    const file = new StreamableFile(Buffer.from('%PDF'));
+    const handler: CallHandler = { handle: () => of(file) };
+    const result = await lastValueFrom(
+      new ResponseInterceptor().intercept({} as ExecutionContext, handler),
+    );
+    expect(result).toBe(file);
   });
 });

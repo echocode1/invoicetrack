@@ -11,6 +11,7 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
 import {
   getErrorMessage,
   useClearSampleInvoices,
@@ -27,6 +28,7 @@ import { PageHeader, QueryError } from './parts';
 import { RecentInvoices } from './RecentInvoices';
 import { StatCard } from './StatCard';
 import { StatusBreakdown } from './StatusBreakdown';
+import { TopClients } from './TopClients';
 
 function greeting(name?: string | null): string {
   const hour = new Date().getHours();
@@ -95,10 +97,10 @@ export function OverviewPage() {
                 onClick={clearSamples}
                 disabled={clear.isPending}
               >
-                Clear sample data
+                Remove sample data
               </Button>
             )}
-            <ButtonLink href={ROUTES.invoices} variant="contained" startIcon={<AddRounded />}>
+            <ButtonLink href={ROUTES.newInvoice} variant="contained" startIcon={<AddRounded />}>
               New invoice
             </ButtonLink>
           </>
@@ -164,11 +166,16 @@ export function OverviewPage() {
               <CardContent>
                 <EmptyState
                   title="No invoices yet"
-                  description="Invoice creation arrives in the next release. Until then, load sample invoices to see the dashboard with data."
+                  description="Write your first invoice, or load sample data to see the dashboard filled in."
                   action={
-                    <Button variant="contained" onClick={loadSamples} disabled={load.isPending}>
-                      {load.isPending ? 'Loading...' : 'Load sample data'}
-                    </Button>
+                    <Stack direction="row" spacing={1}>
+                      <ButtonLink href={ROUTES.newInvoice} variant="contained">
+                        Create an invoice
+                      </ButtonLink>
+                      <Button variant="outlined" onClick={loadSamples} disabled={load.isPending}>
+                        {load.isPending ? 'Loading...' : 'Load sample data'}
+                      </Button>
+                    </Stack>
                   }
                 />
               </CardContent>
@@ -185,6 +192,7 @@ export function OverviewPage() {
                 <IncomeChart months={data.monthly} />
                 <StatusBreakdown counts={data.byStatus} />
               </Box>
+              <TopClients clients={data.topClients} />
               <RecentInvoices invoices={data.recent} />
             </>
           )}

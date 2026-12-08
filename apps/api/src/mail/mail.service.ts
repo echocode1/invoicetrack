@@ -7,6 +7,7 @@ export interface MailMessage {
   subject: string;
   html: string;
   text: string;
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }
 
 const mask = (address: string) => {
@@ -20,7 +21,8 @@ export class MailService {
 
   constructor(private readonly config: ConfigService) {}
 
-  async send(message: MailMessage): Promise<void> {
+  // Resolves to false when no SMTP server is configured, so callers can tell the user
+  async send(message: MailMessage): Promise<boolean> {
     const host = this.config.get<string>('SMTP_HOST');
     if (!host) {
       if (process.env.NODE_ENV === 'production') {
@@ -30,7 +32,7 @@ export class MailService {
           `[dev mail] to=${message.to} subject="${message.subject}"\n${message.text}`,
         );
       }
-      return;
+      return false;
     }
 
     const user = this.config.get<string>('SMTP_USER');
@@ -56,11 +58,13 @@ export class MailService {
         subject: message.subject,
         html: message.html,
         text: message.text,
+        attachments: message.attachments,
       });
       if (info.rejected?.length) {
         throw new Error(`SMTP refused recipient: ${info.response ?? 'no reason given'}`);
       }
       this.logger.log(`Email to ${mask(message.to)} accepted by ${host}:${port}`);
+      return true;
     } catch (error) {
       const code = (error as { code?: string }).code ?? 'UNKNOWN';
       const reason = error instanceof Error ? error.message : String(error);

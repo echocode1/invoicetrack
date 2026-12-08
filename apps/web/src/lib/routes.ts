@@ -7,7 +7,12 @@ export const ROUTES = {
   status: '/status',
   dashboard: '/dashboard',
   invoices: '/dashboard/invoices',
+  newInvoice: '/dashboard/invoices/new',
+  invoice: (id: string) => `/dashboard/invoices/${id}`,
+  editInvoice: (id: string) => `/dashboard/invoices/${id}/edit`,
   clients: '/dashboard/clients',
+  client: (id: string) => `/dashboard/clients/${id}`,
   payments: '/dashboard/payments',
   settings: '/dashboard/settings',
+  pay: (token: string) => `/pay/${token}`,
 } as const;

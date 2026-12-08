@@ -12,6 +12,9 @@ export interface Env {
   SMTP_SECURE: boolean;
   SMTP_USER?: string;
   SMTP_PASS?: string;
+  PAYSTACK_SECRET_KEY?: string;
+  PAYSTACK_BASE_URL?: string;
+  CRON_SECRET?: string;
 }
 
 function optional(raw: Record<string, unknown>, key: string): string | undefined {
@@ -57,5 +60,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     SMTP_SECURE: String(raw.SMTP_SECURE ?? '').toLowerCase() === 'true',
     SMTP_USER: optional(raw, 'SMTP_USER'),
     SMTP_PASS: optional(raw, 'SMTP_PASS'),
+    PAYSTACK_SECRET_KEY: optional(raw, 'PAYSTACK_SECRET_KEY'),
+    PAYSTACK_BASE_URL: optional(raw, 'PAYSTACK_BASE_URL'),
+    CRON_SECRET: optional(raw, 'CRON_SECRET'),
   };
 }

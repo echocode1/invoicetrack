@@ -17,11 +17,11 @@ export function IncomeChart({ months }: { months: MonthlyIncome[] }) {
 
   return (
     <Card sx={{ height: '100%' }}>
-      <CardHeader title="Income by month" subheader="Paid invoices, in thousands of naira" />
+      <CardHeader title="Income by month" subheader="Payments received, in thousands of naira" />
       <CardContent>
         {total === 0 ? (
           <Typography color="text.secondary" variant="body2" sx={{ py: 6, textAlign: 'center' }}>
-            Paid invoices will show up here.
+            Payments will show up here.
           </Typography>
         ) : (
           <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: { xs: 1, sm: 2 }, height: 190 }}>

@@ -9,11 +9,14 @@ import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ResponseInterceptor } from './common/response.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody is needed to check Paystack webhook signatures
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
 
   // One proxy hop (Render), so the throttler sees the real client IP
   app.set('trust proxy', 1);
+  // Room for a small logo sent as a data URL
+  app.useBodyParser('json', { limit: '600kb' });
   app.setGlobalPrefix('api');
   app.enableCors({
     origin: config
