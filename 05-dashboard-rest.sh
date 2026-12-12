@@ -14,26 +14,6 @@ w() {
   echo "write $1"
 }
 
-w '.github/workflows/reminders.yml' <<'__IT_EOF__'
-name: Invoice reminders
-on:
-  schedule:
-    - cron: '0 8 * * *'
-  workflow_dispatch:
-jobs:
-  remind:
-    runs-on: ubuntu-latest
-    steps:
-      # Render's free tier sleeps, so the first call can take a minute
-      - run: |
-          curl -fsS --retry 5 --retry-delay 20 --retry-all-errors --max-time 120 \
-            -X POST "$API_URL/api/reminders/run" \
-            -H "x-cron-secret: $CRON_SECRET"
-        env:
-          API_URL: ${{ secrets.API_URL }}
-          CRON_SECRET: ${{ secrets.CRON_SECRET }}
-__IT_EOF__
-
 w 'README.md' <<'__IT_EOF__'
 # InvoiceTrack
 
@@ -45,7 +25,7 @@ Invoicing and payment tracking for freelancers: clients, invoices, PDF export, p
 
 ## Build stages
 
-1. Starter: health checks, theme, toast and shared UI (done)
+1. Starter: theme, toast and shared UI (done)
 2. Landing page (done)
 3. Authentication and dashboard home (done)
 4. Dashboard: invoices, clients, PDF, payments, Paystack, reminders, settings (done)
@@ -99,11 +79,10 @@ Sign up, then press **Load sample data** on the dashboard to fill it with client
 
 ## API
 
-Everything except health, auth, the public invoice link and webhooks needs a bearer token, and every query is scoped to the signed in user.
+Everything except auth, the public invoice link and webhooks needs a bearer token, and every query is scoped to the signed in user.
 
 | Method          | Path                                    | Notes                                                       |
 | --------------- | --------------------------------------- | ----------------------------------------------------------- |
-| GET             | `/api/health`, `/api/health/db`         | Liveness and database checks, no auth                       |
 | POST            | `/api/auth/signup`, `/login`            | Returns a token and the user                                |
 | POST            | `/api/auth/forgot-password`             | Always answers the same. `/reset-password` takes the token  |
 | GET, PATCH      | `/api/auth/me`                          | Current user, rename                                        |
@@ -128,7 +107,7 @@ Everything except health, auth, the public invoice link and webhooks needs a bea
 | POST            | `/api/reminders/run`                    | Needs the `x-cron-secret` header                            |
 | GET             | `/api/dashboard/summary`                | Totals, status counts, income, top clients, recent          |
 
-Every success is `{ success: true, data }`, every failure is `{ success: false, statusCode, message, details? }`. Rate limit is 100 requests a minute per IP, and `/health` is exempt so a keep-alive ping is never blocked.
+Every success is `{ success: true, data }`, every failure is `{ success: false, statusCode, message, details? }`. Rate limit is 100 requests a minute per IP.
 
 ## Authentication
 
@@ -157,7 +136,7 @@ Test cards are listed in the Paystack docs.
 
 ## Reminders
 
-`POST /api/reminders/run` emails clients about invoices that are past due, at most three times each and three days apart. It does nothing unless `CRON_SECRET` is set on the API. The workflow in `.github/workflows/reminders.yml` calls it every morning. Add two repository secrets, `API_URL` (like `https://invoicetrack-api.onrender.com`) and `CRON_SECRET`. The call also wakes the Render service.
+`POST /api/reminders/run` emails clients about invoices that are past due, at most three times each and three days apart. It does nothing unless `CRON_SECRET` is set on the API. The scheduled workflow was removed to prevent automated requests from waking the Render service.
 
 ## Deploy
 
@@ -177,7 +156,6 @@ Everything runs on free tiers.
 
 **Web (Vercel):** root directory `apps/web`, framework Next.js, with `NEXT_PUBLIC_API_URL` set to `https://<your-render-service>.onrender.com/api`. The value is baked in at build time, so redeploy after changing it.
 
-**Keep awake:** point a monitor such as UptimeRobot at `/api/health` every 5 minutes.
 
 ## Conventions
 
@@ -229,7 +207,6 @@ import { AuthModule } from './auth/auth.module';
 import { ClientsModule } from './clients/clients.module';
 import { validateEnv } from './config/env.validation';
 import { DashboardModule } from './dashboard/dashboard.module';
-import { HealthModule } from './health/health.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PaystackModule } from './paystack/paystack.module';
@@ -244,7 +221,6 @@ import { SettingsModule } from './settings/settings.module';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
     PrismaModule,
     AuthModule,
-    HealthModule,
     ClientsModule,
     InvoicesModule,
     PaymentsModule,
@@ -7927,7 +7903,6 @@ export * from './QueryProvider';
 export * from './services/auth.service';
 export * from './services/clients.service';
 export * from './services/dashboard.service';
-export * from './services/health.service';
 export * from './services/invoices.service';
 export * from './services/payments.service';
 export * from './services/public.service';
@@ -7935,7 +7910,6 @@ export * from './services/settings.service';
 export * from './hooks/useAccount';
 export * from './hooks/useClients';
 export * from './hooks/useDashboard';
-export * from './hooks/useHealth';
 export * from './hooks/useInvoices';
 export * from './hooks/usePayments';
 export * from './hooks/usePublicInvoice';
@@ -7944,8 +7918,6 @@ __IT_EOF__
 
 w 'packages/api-client/src/query-keys.ts' <<'__IT_EOF__'
 export const queryKeys = {
-  health: ['health'] as const,
-  dbHealth: ['health', 'db'] as const,
   dashboard: ['dashboard'] as const,
   invoices: {
     all: ['invoices'] as const,

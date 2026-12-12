@@ -10,8 +10,6 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 const docsUrl = apiUrl.replace(/\/api\/?$/, '/docs');
 
 const links = [
-  { label: 'API health', href: `${apiUrl}/health` },
-  { label: 'Database health', href: `${apiUrl}/health/db` },
   { label: 'Invoices endpoint', href: `${apiUrl}/invoices` },
   { label: 'Swagger docs', href: docsUrl },
 ];

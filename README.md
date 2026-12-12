@@ -8,7 +8,7 @@ Invoicing and payment tracking for freelancers: clients, invoices, PDF export, p
 
 ## Build stages
 
-1. Starter: health checks, theme, toast and shared UI (done)
+1. Starter: theme, toast and shared UI (done)
 2. Landing page (done)
 3. Authentication and dashboard home (done)
 4. Dashboard: invoices, clients, PDF, payments, Paystack, reminders, settings (done)
@@ -47,7 +47,7 @@ Point `DATABASE_URL` and `DIRECT_URL` at a Postgres. Use a separate Neon project
 docker run -d --name it-db -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:16
 ```
 
-Sign up, then press **Load sample data** on the dashboard to fill it with clients and invoices. Sample data can be removed again without touching anything you created. `/status` shows live checks for the API and the database.
+Sign up, then press **Load sample data** on the dashboard to fill it with clients and invoices. Sample data can be removed again without touching anything you created.
 
 ## Commands
 
@@ -62,11 +62,10 @@ Sign up, then press **Load sample data** on the dashboard to fill it with client
 
 ## API
 
-Everything except health, auth, the public invoice link and webhooks needs a bearer token, and every query is scoped to the signed in user.
+Everything except auth, the public invoice link and webhooks needs a bearer token, and every query is scoped to the signed in user.
 
 | Method          | Path                                    | Notes                                                       |
 | --------------- | --------------------------------------- | ----------------------------------------------------------- |
-| GET             | `/api/health`, `/api/health/db`         | Liveness and database checks, no auth                       |
 | POST            | `/api/auth/signup`, `/login`            | Returns a token and the user                                |
 | POST            | `/api/auth/forgot-password`             | Always answers the same. `/reset-password` takes the token  |
 | GET, PATCH      | `/api/auth/me`                          | Current user, rename                                        |
@@ -91,7 +90,7 @@ Everything except health, auth, the public invoice link and webhooks needs a bea
 | POST            | `/api/reminders/run`                    | Needs the `x-cron-secret` header                            |
 | GET             | `/api/dashboard/summary`                | Totals, status counts, income, top clients, recent          |
 
-Every success is `{ success: true, data }`, every failure is `{ success: false, statusCode, message, details? }`. Rate limit is 100 requests a minute per IP, and `/health` is exempt so a keep-alive ping is never blocked.
+Every success is `{ success: true, data }`, every failure is `{ success: false, statusCode, message, details? }`. Rate limit is 100 requests a minute per IP.
 
 ## Authentication
 
@@ -120,7 +119,7 @@ Test cards are listed in the Paystack docs.
 
 ## Reminders
 
-`POST /api/reminders/run` emails clients about invoices that are past due, at most three times each and three days apart. It does nothing unless `CRON_SECRET` is set on the API. The workflow in `.github/workflows/reminders.yml` calls it every morning. Add two repository secrets, `API_URL` (like `https://invoicetrack-api.onrender.com`) and `CRON_SECRET`. The call also wakes the Render service.
+`POST /api/reminders/run` emails clients about invoices that are past due, at most three times each and three days apart. It does nothing unless `CRON_SECRET` is set on the API. The scheduled GitHub workflow was removed to prevent automated requests from waking the Render service.
 
 ## Deploy
 
@@ -139,8 +138,6 @@ Everything runs on free tiers.
 `start:prod` runs `prisma migrate deploy` before the server starts, so migrations apply on every deploy.
 
 **Web (Vercel):** root directory `apps/web`, framework Next.js, with `NEXT_PUBLIC_API_URL` set to `https://<your-render-service>.onrender.com/api`. The value is baked in at build time, so redeploy after changing it.
-
-**Keep awake:** point a monitor such as UptimeRobot at `/api/health` every 5 minutes.
 
 ## Conventions
 
