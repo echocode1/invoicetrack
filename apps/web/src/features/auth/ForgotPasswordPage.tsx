@@ -5,7 +5,7 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import { useForgotPassword } from '@invoicetrack/api-client';
+import { getErrorMessage, useForgotPassword } from '@invoicetrack/api-client';
 import { ButtonLink } from '@/components/ButtonLink';
 import { ROUTES } from '@/lib/routes';
 import { AuthCard } from './AuthCard';
@@ -49,7 +49,9 @@ export function ForgotPasswordPage() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        {forgot.error && <Alert severity="error">{forgot.error.message}</Alert>}
+        {forgot.error && getErrorMessage(forgot.error) && (
+          <Alert severity="error">{getErrorMessage(forgot.error)}</Alert>
+        )}
         <SlowServerHint active={forgot.isPending} />
         <Button type="submit" variant="contained" size="large" disabled={forgot.isPending}>
           {forgot.isPending ? 'Sending...' : 'Send reset link'}

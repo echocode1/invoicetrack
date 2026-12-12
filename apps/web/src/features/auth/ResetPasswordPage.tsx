@@ -6,7 +6,7 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
-import { useResetPassword } from '@invoicetrack/api-client';
+import { getErrorMessage, useResetPassword } from '@invoicetrack/api-client';
 import { ButtonLink } from '@/components/ButtonLink';
 import { ROUTES } from '@/lib/routes';
 import { AuthCard } from './AuthCard';
@@ -77,7 +77,9 @@ export function ResetPasswordPage() {
           helperText={mismatch ? 'The passwords do not match' : undefined}
           required
         />
-        {reset.error && <Alert severity="error">{reset.error.message}</Alert>}
+        {reset.error && getErrorMessage(reset.error) && (
+          <Alert severity="error">{getErrorMessage(reset.error)}</Alert>
+        )}
         <SlowServerHint active={reset.isPending} />
         <Button type="submit" variant="contained" size="large" disabled={reset.isPending}>
           {reset.isPending ? 'Saving...' : 'Reset password'}

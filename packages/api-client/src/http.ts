@@ -2,6 +2,18 @@ import axios, { type AxiosError, type AxiosInstance } from 'axios';
 import type { ApiError } from '@invoicetrack/types';
 
 let instance: AxiosInstance | null = null;
+let lastApiNoticeAt = 0;
+
+const SERVER_UNAVAILABLE_MESSAGE =
+  'We’ll be right back. The server is temporarily unavailable while we perform a routine check. Please try again shortly.';
+
+function notifyApiError(message: string): void {
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  if (now - lastApiNoticeAt < 1_000) return;
+  lastApiNoticeAt = now;
+  window.dispatchEvent(new CustomEvent('invoicetrack:api-error', { detail: message }));
+}
 
 export class ApiRequestError extends Error {
   constructor(
@@ -63,12 +75,10 @@ export function createHttp({ baseURL, getToken, onUnauthorized }: HttpOptions = 
 
   http.interceptors.request.use((config) => {
     if (!url) {
-      throw new ApiRequestError(
-        'This website has no API address. Set NEXT_PUBLIC_API_URL in the hosting settings and redeploy.',
-        0,
-        undefined,
-        'API_URL_MISSING',
-      );
+      const message =
+        'This website has no API address. Set NEXT_PUBLIC_API_URL in the hosting settings and redeploy.';
+      notifyApiError(message);
+      throw new ApiRequestError(message, 0, undefined, 'API_URL_MISSING');
     }
     const token = getToken?.();
     if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -80,7 +90,13 @@ export function createHttp({ baseURL, getToken, onUnauthorized }: HttpOptions = 
     (error: unknown) => {
       if (axios.isAxiosError<ApiError>(error)) {
         if (error.response?.status === 401 && getToken?.()) onUnauthorized?.();
-        throw toRequestError(error, url);
+        const requestError = toRequestError(error, url);
+        notifyApiError(
+          !error.response || error.response.status >= 500
+            ? SERVER_UNAVAILABLE_MESSAGE
+            : requestError.message,
+        );
+        throw requestError;
       }
       throw error;
     },
@@ -100,5 +116,6 @@ export function getHttp(): AxiosInstance {
 }
 
 export function getErrorMessage(error: unknown, fallback = 'Something went wrong'): string {
+  if (error instanceof ApiRequestError) return '';
   return error instanceof Error && error.message ? error.message : fallback;
 }

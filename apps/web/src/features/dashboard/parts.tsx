@@ -40,6 +40,13 @@ export function PageHeader({ title, subtitle, action }: PageHeaderProps) {
 }
 
 export function QueryError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  if (!message) {
+    return (
+      <Button color="primary" size="small" onClick={onRetry}>
+        Try again
+      </Button>
+    );
+  }
   return (
     <Alert
       severity="error"

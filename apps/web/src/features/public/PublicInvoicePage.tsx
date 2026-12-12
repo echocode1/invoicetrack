@@ -147,7 +147,7 @@ export function PublicInvoicePage({ token }: { token: string }) {
           </Stack>
         )}
 
-        {query.isError && (
+        {query.isError && getErrorMessage(query.error, 'This invoice link is not valid.') && (
           <Alert severity="error">
             {getErrorMessage(query.error, 'This invoice link is not valid.')}
           </Alert>
@@ -163,7 +163,9 @@ export function PublicInvoicePage({ token }: { token: string }) {
                 Payment received. Thank you.
               </Alert>
             )}
-            {verify.isError && <Alert severity="error">{getErrorMessage(verify.error)}</Alert>}
+            {verify.isError && getErrorMessage(verify.error) && (
+              <Alert severity="error">{getErrorMessage(verify.error)}</Alert>
+            )}
 
             <Box
               sx={{

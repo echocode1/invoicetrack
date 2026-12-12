@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import Alert, { type AlertColor } from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 
@@ -23,9 +31,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
 
   const push = useCallback((severity: AlertColor, message: string) => {
+    if (!message.trim()) return;
     setQueue((items) => [...items, { id: Date.now() + Math.random(), message, severity }]);
     setOpen(true);
   }, []);
+
+  useEffect(() => {
+    const handleApiError = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail;
+      if (message) push('error', message);
+    };
+    window.addEventListener('invoicetrack:api-error', handleApiError);
+    return () => {
+      window.removeEventListener('invoicetrack:api-error', handleApiError);
+    };
+  }, [push]);
 
   const api = useMemo<ToastApi>(
     () => ({
@@ -55,6 +75,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         key={current?.id}
         open={open && Boolean(current)}
         autoHideDuration={current?.severity === 'error' ? 6000 : 3500}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
         onClose={handleClose}
         slotProps={{ transition: { onExited: handleExited } }}
       >

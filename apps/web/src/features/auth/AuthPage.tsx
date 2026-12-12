@@ -17,6 +17,7 @@ import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { getErrorMessage } from '@invoicetrack/api-client';
 import { ButtonLink } from '@/components/ButtonLink';
 import { ROUTES } from '@/lib/routes';
 import { site } from '@/lib/site';
@@ -75,7 +76,7 @@ export function AuthPage({ mode }: { mode: keyof typeof copy }) {
       if (signup) await signUp({ email, password, name: String(form.get('name') ?? '') });
       else await login({ email, password });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      setError(getErrorMessage(err, 'Something went wrong. Try again.'));
       setBusy(false);
     }
   }

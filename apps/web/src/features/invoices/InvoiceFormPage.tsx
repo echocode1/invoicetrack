@@ -228,7 +228,8 @@ function InvoiceForm({ invoice }: { invoice?: InvoiceDetail }) {
           router.push(ROUTES.invoice(saved.id));
         },
         onError: (err) => {
-          toast.error(`Saved as a draft, but it was not sent. ${getErrorMessage(err)}`);
+          const message = getErrorMessage(err);
+          if (message) toast.error(`Saved as a draft, but it was not sent. ${message}`);
           router.push(ROUTES.invoice(saved.id));
         },
       });
